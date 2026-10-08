@@ -1,0 +1,17 @@
+node_modules
+# Keep environment variables out of version control
+.env
+
+/generated/prisma
+
+cat >> .gitignore << 'EOF'
+
+# Ferramentas de IA / editores (configuração local)
+.claude
+.windsurf
+.agents
+.cursor
+.devin
+skills-lock.json
+EOF
+*.tsbuildinfo
