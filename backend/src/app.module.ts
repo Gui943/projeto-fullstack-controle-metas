@@ -2,14 +2,12 @@ import { Module } from '@nestjs/common';
 import { createObserveModule } from '@nestjs/observe';
 import { AppController } from './app.controller.js';
 import { AppService } from './app.service.js';
-import { MetasModule } from './metas/metas.module.js';
-import { ObjetivosModule } from './objetivos/objetivos.module';
-import { UsuariosController } from './usuarios/usuarios.controller';
-import { UsuariosService } from './usuarios/usuarios.service';
-import { UsuariosModule } from './usuarios/usuarios.module';
-import { SubmetasModule } from './submetas/submetas.module';
-import { AportesModule } from './aportes/aportes.module';
+import { ObjetivosModule } from './objetivos/objetivos.module.js';
+import { UsuariosModule } from './usuarios/usuarios.module.js';
+import { SubmetasModule } from './submetas/submetas.module.js';
+import { AportesModule } from './aportes/aportes.module.js';
 import { AuthModule } from './auth/auth.module.js';
+import { PrismaModule } from './prisma/prisma.module.js';
 
 export const { ObserveModule, ObserveInstrument } = createObserveModule();
 
@@ -22,14 +20,14 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
       appSecret: 'YOUR_APP_SECRET',
       serviceId: 'backend2',
     }),
-    MetasModule,
     ObjetivosModule,
     UsuariosModule,
     SubmetasModule,
     AportesModule,
     AuthModule,
+    PrismaModule,
   ],
-  controllers: [AppController, UsuariosController],
-  providers: [AppService, UsuariosService],
+  controllers: [AppController],
+  providers: [AppService],
 })
 export class AppModule {}

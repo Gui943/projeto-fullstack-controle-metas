@@ -1,6 +1,6 @@
 import { Module } from '@nestjs/common';
-import { AportesService } from './aportes.service';
-import { AportesController } from './aportes.controller';
+import { AportesService } from './aportes.service.js';
+import { AportesController } from './aportes.controller.js';
 
 @Module({
   providers: [AportesService],
