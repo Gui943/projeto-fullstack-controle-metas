@@ -4,26 +4,35 @@ import { CreateObjetivoDto } from './dto/create-objetivo.dto.js';
 
 @Injectable()
 export class ObjetivosService {
-  constructor(private readonly prisma: PrismaService) {}
+    constructor(private readonly prisma: PrismaService) { }
 
-  criar(usuarioId: string, dados: CreateObjetivoDto) {
-    return this.prisma.objetivo.create({
-      data: {
-        usuarioId,
-        titulo: dados.titulo,
-        descricao: dados.descricao,
-        categoria: dados.categoria,
-        contexto: dados.contexto,
-        dataLimite: new Date(dados.dataLimite),
-        valorAlvo: dados.valorAlvo,
-      },
-    });
-  }
+    criar(usuarioId: string, dados: CreateObjetivoDto) {
+        return this.prisma.objetivo.create({
+            data: {
+                usuarioId,
+                titulo: dados.titulo,
+                descricao: dados.descricao,
+                categoria: dados.categoria,
+                contexto: dados.contexto,
+                dataLimite: new Date(dados.dataLimite),
+                valorAlvo: dados.valorAlvo,
+            },
+        });
+    }
 
-  listar(usuarioId: string) {
-    return this.prisma.objetivo.findMany({
-      where: { usuarioId },
-      orderBy: { dataLimite: 'asc' },
-    });
-  }
+    async listar(usuarioId: string) {
+        const objetivos = await this.prisma.objetivo.findMany({
+            where: { usuarioId },
+            orderBy: { dataLimite: 'asc' },
+            include: { aportes: { orderBy: { data: 'desc' } } },
+        });
+
+        return objetivos.map((o) => {
+            const valorAtual = o.aportes.reduce((soma, a) => soma + a.valor, 0);
+            const percentual = o.valorAlvo
+                ? Math.round((valorAtual / o.valorAlvo) * 100)
+                : null;
+            return { ...o, valorAtual, percentual };
+        });
+    }
 }
