@@ -4,6 +4,6 @@ import { ObjetivosService } from './objetivos.service.js';
 
 @Module({
   controllers: [ObjetivosController],
-  providers: [ObjetivosService]
+  providers: [ObjetivosService],
 })
 export class ObjetivosModule {}
