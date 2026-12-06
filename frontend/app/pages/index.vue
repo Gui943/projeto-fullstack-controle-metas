@@ -150,6 +150,14 @@ async function reabrir(o: Objetivo) {
   await api(`/objetivos/${o.id}/reabrir`, { method: 'PATCH' });
   await carregar();
 }
+
+const escuro = ref(document.documentElement.classList.contains('app-dark'));
+
+function alternarTema() {
+  escuro.value = !escuro.value;
+  document.documentElement.classList.toggle('app-dark', escuro.value);
+  localStorage.setItem('tema', escuro.value ? 'escuro' : 'claro');
+}
 </script>
 
 <template>
@@ -158,6 +166,13 @@ async function reabrir(o: Objetivo) {
       <h1>Meus objetivos</h1>
       <div class="acoes">
         <Button label="Novo objetivo" icon="pi pi-plus" @click="dialogObjetivo = true" />
+        <Button
+            :icon="escuro ? 'pi pi-sun' : 'pi pi-moon'"
+            severity="secondary"
+            text
+            rounded
+            @click="alternarTema"
+        />
         <Button label="Sair" severity="secondary" text @click="sair" />
       </div>
     </header>
