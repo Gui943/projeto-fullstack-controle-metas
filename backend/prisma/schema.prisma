@@ -20,22 +20,22 @@ model Usuario {
   createdAt DateTime   @default(now())
   objetivos Objetivo[]
 
-
   @@map("usuario")
 }
 
 model Objetivo {
-  id         String    @id @default(uuid())
-  usuarioId  String
-  usuario    Usuario   @relation(fields: [usuarioId], references: [id])
-  titulo     String
-  descricao  String
-  categoria  String
-  contexto   String
-  dataLimite DateTime
-  valorAlvo  Float?
-  submetas   Submeta[]
-  aportes    Aporte[]
+  id          String    @id @default(uuid())
+  usuarioId   String
+  usuario     Usuario   @relation(fields: [usuarioId], references: [id])
+  titulo      String
+  descricao   String
+  categoria   String
+  contexto    String
+  dataLimite  DateTime
+  valorAlvo   Float?
+  submetas    Submeta[]
+  aportes     Aporte[]
+  concluidoEm DateTime?
 }
 
 model Submeta {

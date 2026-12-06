@@ -15,6 +15,7 @@ type Objetivo = {
   valorAtual: number;
   percentual: number | null;
   aportes: Aporte[];
+  concluidoEm: string | null;
 };
 
 const auth = useAuthStore();
@@ -114,6 +115,22 @@ async function excluirObjetivo(o: Objetivo) {
   await api(`/objetivos/${o.id}`, { method: 'DELETE' });
   await carregar();
 }
+
+const aba = ref('Ativos');
+const abas = ['Ativos', 'Concluídos'];
+const ativos = computed(() => objetivos.value.filter((o) => !o.concluidoEm));
+const concluidos = computed(() => objetivos.value.filter((o) => o.concluidoEm));
+const lista = computed(() => (aba.value === 'Ativos' ? ativos.value : concluidos.value));
+
+async function concluir(o: Objetivo) {
+  await api(`/objetivos/${o.id}/concluir`, { method: 'PATCH' });
+  await carregar();
+}
+
+async function reabrir(o: Objetivo) {
+  await api(`/objetivos/${o.id}/reabrir`, { method: 'PATCH' });
+  await carregar();
+}
 </script>
 
 <template>
@@ -126,10 +143,14 @@ async function excluirObjetivo(o: Objetivo) {
       </div>
     </header>
 
-    <p v-if="!objetivos.length">Nenhum objetivo ainda. Crie o primeiro!</p>
+    <SelectButton v-model="aba" :options="abas" :allowEmpty="false" class="abas" />
+
+    <p v-if="!lista.length">
+        {{ aba === 'Ativos' ? 'Nenhum objetivo ativo. Crie o primeiro!' : 'Nenhum objetivo concluído ainda.' }}
+    </p>
 
     <div class="grade">
-      <Card v-for="o in objetivos" :key="o.id">
+      <Card v-for="o in lista" :key="o.id">
         <template #title>{{ o.titulo }}</template>
         <template #subtitle>{{ o.categoria }} · {{ o.contexto }} · até {{ dataBR(o.dataLimite) }}</template>
         <template #content>
@@ -139,10 +160,15 @@ async function excluirObjetivo(o: Objetivo) {
             {{ moeda(o.valorAtual) }}
             <span v-if="o.valorAlvo"> de {{ moeda(o.valorAlvo) }}</span>
           </p>
+          <p v-if="o.concluidoEm">Concluído em {{ new Date(o.concluidoEm).toLocaleDateString('pt-BR') }}</p>
         </template>
         <template #footer>
             <div class="rodape">
-                <Button label="Aportes" icon="pi pi-wallet" size="small" @click="abrirAporte(o)" />
+                <div class="acoes">
+                <Button v-if="!o.concluidoEm" label="Aportes" icon="pi pi-wallet" size="small" @click="abrirAporte(o)" />
+                <Button v-if="!o.concluidoEm" label="Concluir" icon="pi pi-check" severity="success" size="small" outlined @click="concluir(o)" />
+                <Button v-else label="Reabrir" icon="pi pi-replay" severity="secondary" size="small" outlined @click="reabrir(o)" />
+                </div>
                 <Button icon="pi pi-trash" severity="danger" text size="small" @click="excluirObjetivo(o)" />
             </div>
         </template>
@@ -191,4 +217,5 @@ async function excluirObjetivo(o: Objetivo) {
 .campos { display: flex; flex-direction: column; gap: 1rem; }
 .linha-aporte { display: flex; justify-content: space-between; align-items: center; }
 .rodape { display: flex; justify-content: space-between; align-items: center; }
+.abas { margin-bottom: 1rem; }
 </style>

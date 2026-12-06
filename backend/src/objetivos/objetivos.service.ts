@@ -51,4 +51,20 @@ export class ObjetivosService {
         ]);
         return { removido: true };
     }
+
+    concluir(usuarioId: string, id: string) {
+        return this.alterarConclusao(usuarioId, id, new Date());
+    }
+
+    reabrir(usuarioId: string, id: string) {
+        return this.alterarConclusao(usuarioId, id, null);
+    }
+
+    private async alterarConclusao(usuarioId: string, id: string, quando: Date | null) {
+        const objetivo = await this.prisma.objetivo.findFirst({ where: { id, usuarioId } });
+        if (!objetivo) {
+            throw new NotFoundException('Objetivo não encontrado');
+        }
+        return this.prisma.objetivo.update({ where: { id }, data: { concluidoEm: quando } });
+    }
 }
