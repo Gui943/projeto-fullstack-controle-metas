@@ -1,46 +1,42 @@
 services:
+  db:
+    image: postgres:16-alpine
+    container_name: objetivos-db
+    restart: always
+    environment:
+      POSTGRES_USER: objetivos_user
+      POSTGRES_PASSWORD: objetivos_pass
+      POSTGRES_DB: objetivos_db
+    ports:
+      - "5432:5432"
+    volumes:
+      - objetivos_db_data:/var/lib/postgresql/data
+
   backend:
     build:
       context: ./backend
-      target: development
-    container_name: metas-backend
+      target: production
+    container_name: objetivos-backend
     ports:
-      - "3000:3000"
-    volumes:
-      - ./backend:/usr/src/app
-      - /usr/src/app/node_modules
+      - "3001:3001"
     env_file:
       - ./backend/.env
-    command: npm run start:dev
+    environment:
+      DATABASE_URL: postgresql://objetivos_user:objetivos_pass@db:5432/objetivos_db?schema=public
     depends_on:
       - db
 
   frontend:
     build:
       context: ./frontend
-      target: development
-    container_name: metas-frontend
+      target: production
+    container_name: objetivos-frontend
     ports:
-      - "3001:3000"
-    volumes:
-      - ./frontend:/usr/src/app
-      - /usr/src/app/node_modules
-    command: npm run dev
+      - "3000:3000"
+    environment:
+      NUXT_PUBLIC_API_BASE: http://localhost:3001
     depends_on:
       - backend
 
-  db:
-    image: postgres:16-alpine
-    container_name: metas-db
-    restart: always
-    environment:
-      POSTGRES_USER: metas_user
-      POSTGRES_PASSWORD: metas_pass
-      POSTGRES_DB: metas_db
-    ports:
-      - "5432:5432"
-    volumes:
-      - metas_db_data:/var/lib/postgresql/data
-
 volumes:
-  metas_db_data:
+  objetivos_db_data:
