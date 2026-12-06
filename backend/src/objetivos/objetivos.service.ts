@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { CreateObjetivoDto } from './dto/create-objetivo.dto.js';
 
@@ -34,5 +34,21 @@ export class ObjetivosService {
                 : null;
             return { ...o, valorAtual, percentual };
         });
+    }
+
+    async excluir(usuarioId: string, id: string) {
+        const objetivo = await this.prisma.objetivo.findFirst({ where: { id, usuarioId } });
+        if (!objetivo) {
+            throw new NotFoundException('Objetivo não encontrado');
+        }
+
+        await this.prisma.$transaction([
+            this.prisma.aporte.deleteMany({
+                where: { OR: [{ objetivoId: id }, { submeta: { objetivoId: id } }] },
+            }),
+            this.prisma.submeta.deleteMany({ where: { objetivoId: id } }),
+            this.prisma.objetivo.delete({ where: { id } }),
+        ]);
+        return { removido: true };
     }
 }
