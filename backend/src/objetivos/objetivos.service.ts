@@ -67,4 +67,22 @@ export class ObjetivosService {
         }
         return this.prisma.objetivo.update({ where: { id }, data: { concluidoEm: quando } });
     }
+    
+    async resumo(usuarioId: string) {
+        const objetivos = await this.listar(usuarioId);
+        const ativos = objetivos.filter((o) => !o.concluidoEm);
+        const comAlvo = ativos.filter((o) => o.valorAlvo);
+
+        const totalGuardado = ativos.reduce((soma, o) => soma + o.valorAtual, 0);
+        const totalAlvo = comAlvo.reduce((soma, o) => soma + (o.valorAlvo ?? 0), 0);
+        const guardadoComAlvo = comAlvo.reduce((soma, o) => soma + o.valorAtual, 0);
+
+        return {
+            ativos: ativos.length,
+            concluidos: objetivos.length - ativos.length,
+            totalGuardado,
+            totalAlvo,
+            percentual: totalAlvo ? Math.round((guardadoComAlvo / totalAlvo) * 100) : null,
+        };
+    }
 }

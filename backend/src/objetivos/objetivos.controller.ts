@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Post, Req, UseGuards, Delete, Param, Patch} from '@nestjs/common';
+import { Body, Controller, Get, Post, Req, UseGuards, Delete, Param, Patch } from '@nestjs/common';
 import { AuthGuard } from '../auth/auth.guard.js';
 import { ObjetivosService } from './objetivos.service.js';
 import { CreateObjetivoDto } from './dto/create-objetivo.dto.js';
@@ -27,9 +27,12 @@ export class ObjetivosController {
   concluir(@Req() req: RequisicaoAutenticada, @Param('id') id: string) {
     return this.service.concluir(req.usuario.sub, id);
   }
-
   @Patch(':id/reabrir')
   reabrir(@Req() req: RequisicaoAutenticada, @Param('id') id: string) {
     return this.service.reabrir(req.usuario.sub, id);
+  }
+  @Get('resumo')
+  resumo(@Req() req: RequisicaoAutenticada) {
+    return this.service.resumo(req.usuario.sub);
   }
 }

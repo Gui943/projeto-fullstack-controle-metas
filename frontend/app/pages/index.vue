@@ -17,6 +17,13 @@ type Objetivo = {
   aportes: Aporte[];
   concluidoEm: string | null;
 };
+type Resumo = {
+  ativos: number;
+  concluidos: number;
+  totalGuardado: number;
+  totalAlvo: number;
+  percentual: number | null;
+};
 
 const auth = useAuthStore();
 const { api } = useApi();
@@ -26,8 +33,11 @@ const contextos = ['pessoal', 'profissional'];
 
 const objetivos = ref<Objetivo[]>([]);
 
+const resumo = ref<Resumo | null>(null);
+
 async function carregar() {
   objetivos.value = await api<Objetivo[]>('/objetivos');
+  resumo.value = await api<Resumo>('/objetivos/resumo');
 }
 onMounted(carregar);
 
@@ -120,7 +130,16 @@ const aba = ref('Ativos');
 const abas = ['Ativos', 'Concluídos'];
 const ativos = computed(() => objetivos.value.filter((o) => !o.concluidoEm));
 const concluidos = computed(() => objetivos.value.filter((o) => o.concluidoEm));
-const lista = computed(() => (aba.value === 'Ativos' ? ativos.value : concluidos.value));
+const filtroCategoria = ref<string | null>(null);
+const filtroContexto = ref<string | null>(null);
+
+const lista = computed(() =>
+  (aba.value === 'Ativos' ? ativos.value : concluidos.value).filter(
+    (o) =>
+      (!filtroCategoria.value || o.categoria === filtroCategoria.value) &&
+      (!filtroContexto.value || o.contexto === filtroContexto.value),
+  ),
+);
 
 async function concluir(o: Objetivo) {
   await api(`/objetivos/${o.id}/concluir`, { method: 'PATCH' });
@@ -143,7 +162,29 @@ async function reabrir(o: Objetivo) {
       </div>
     </header>
 
-    <SelectButton v-model="aba" :options="abas" :allowEmpty="false" class="abas" />
+    <div v-if="resumo" class="resumo">
+        <Card>
+            <template #title>Total guardado</template>
+            <template #content><strong>{{ moeda(resumo.totalGuardado) }}</strong></template>
+        </Card>
+        <Card>
+            <template #title>Total das metas</template>
+            <template #content>
+            <strong>{{ moeda(resumo.totalAlvo) }}</strong>
+            <ProgressBar :value="Math.min(resumo.percentual ?? 0, 100)" />
+            </template>
+        </Card>
+        <Card>
+            <template #title>Objetivos</template>
+            <template #content>{{ resumo.ativos }} ativos · {{ resumo.concluidos }} concluídos</template>
+        </Card>
+    </div>
+
+    <div class="filtros">
+        <SelectButton v-model="aba" :options="abas" :allowEmpty="false" />
+        <Select v-model="filtroCategoria" :options="categorias" placeholder="Todas as categorias" showClear />
+        <Select v-model="filtroContexto" :options="contextos" placeholder="Pessoal e profissional" showClear />
+    </div>
 
     <p v-if="!lista.length">
         {{ aba === 'Ativos' ? 'Nenhum objetivo ativo. Crie o primeiro!' : 'Nenhum objetivo concluído ainda.' }}
@@ -217,5 +258,6 @@ async function reabrir(o: Objetivo) {
 .campos { display: flex; flex-direction: column; gap: 1rem; }
 .linha-aporte { display: flex; justify-content: space-between; align-items: center; }
 .rodape { display: flex; justify-content: space-between; align-items: center; }
-.abas { margin-bottom: 1rem; }
+.filtros { display: flex; gap: 0.75rem; flex-wrap: wrap; align-items: center; margin-bottom: 1rem; }
+.resumo { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 1rem; margin-bottom: 1.5rem; }
 </style>
