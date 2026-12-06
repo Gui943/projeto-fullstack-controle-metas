@@ -68,20 +68,47 @@ async function salvarObjetivo() {
     erro.value = 'Preencha título, descrição, categoria e data limite';
     return;
   }
-  await api('/objetivos', {
-    method: 'POST',
-    body: {
-      titulo: form.titulo,
-      descricao: form.descricao,
-      categoria: form.categoria,
-      contexto: form.contexto,
-      dataLimite: form.dataLimite.toISOString().slice(0, 10),
-      valorAlvo: form.valorAlvo ?? undefined,
-    },
-  });
+  const corpo = {
+    titulo: form.titulo,
+    descricao: form.descricao,
+    categoria: form.categoria,
+    contexto: form.contexto,
+    dataLimite: iso(form.dataLimite),
+    valorAlvo: form.valorAlvo ?? null,
+  };
+  if (editandoId.value) {
+    await api(`/objetivos/${editandoId.value}`, { method: 'PATCH', body: corpo });
+  } else {
+    await api('/objetivos', { method: 'POST', body: corpo });
+  }
   dialogObjetivo.value = false;
   limparForm();
+  editandoId.value = null;
   await carregar();
+}
+
+const editandoId = ref<string | null>(null);
+
+const iso = (d: Date) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
+function abrirNovo() {
+  limparForm();
+  editandoId.value = null;
+  dialogObjetivo.value = true;
+}
+
+function abrirEdicao(o: Objetivo) {
+  const d = new Date(o.dataLimite);
+  editandoId.value = o.id;
+  form.titulo = o.titulo;
+  form.descricao = o.descricao;
+  form.categoria = o.categoria;
+  form.contexto = o.contexto;
+  form.dataLimite = new Date(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
+  form.valorAlvo = o.valorAlvo;
+  erro.value = '';
+  dialogObjetivo.value = true;
 }
 
 // ---- aportes ----
@@ -165,7 +192,7 @@ function alternarTema() {
     <header class="topo">
       <h1>Meus objetivos</h1>
       <div class="acoes">
-        <Button label="Novo objetivo" icon="pi pi-plus" @click="dialogObjetivo = true" />
+        <Button label="Novo objetivo" icon="pi pi-plus" @click="abrirNovo" />
         <Button
             :icon="escuro ? 'pi pi-sun' : 'pi pi-moon'"
             severity="secondary"
@@ -224,6 +251,7 @@ function alternarTema() {
                 <Button v-if="!o.concluidoEm" label="Aportes" icon="pi pi-wallet" size="small" @click="abrirAporte(o)" />
                 <Button v-if="!o.concluidoEm" label="Concluir" icon="pi pi-check" severity="success" size="small" outlined @click="concluir(o)" />
                 <Button v-else label="Reabrir" icon="pi pi-replay" severity="secondary" size="small" outlined @click="reabrir(o)" />
+                <Button v-if="!o.concluidoEm" icon="pi pi-pencil" severity="secondary" text size="small" @click="abrirEdicao(o)" />
                 </div>
                 <Button icon="pi pi-trash" severity="danger" text size="small" @click="excluirObjetivo(o)" />
             </div>
@@ -231,7 +259,7 @@ function alternarTema() {
       </Card>
     </div>
 
-    <Dialog v-model:visible="dialogObjetivo" modal header="Novo objetivo" :style="{ width: '28rem' }">
+    <Dialog v-model:visible="dialogObjetivo" modal :header="editandoId ? 'Editar objetivo' : 'Novo objetivo'" :style="{ width: '28rem' }">
       <div class="campos">
         <InputText v-model="form.titulo" placeholder="Título" />
         <Textarea v-model="form.descricao" placeholder="Descrição" rows="3" />

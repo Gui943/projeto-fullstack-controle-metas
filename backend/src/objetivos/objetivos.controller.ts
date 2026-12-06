@@ -2,6 +2,7 @@ import { Body, Controller, Get, Post, Req, UseGuards, Delete, Param, Patch } fro
 import { AuthGuard } from '../auth/auth.guard.js';
 import { ObjetivosService } from './objetivos.service.js';
 import { CreateObjetivoDto } from './dto/create-objetivo.dto.js';
+import { UpdateObjetivoDto } from './dto/update-objetivo.dto.js';
 
 type RequisicaoAutenticada = { usuario: { sub: string } };
 
@@ -34,5 +35,13 @@ export class ObjetivosController {
   @Get('resumo')
   resumo(@Req() req: RequisicaoAutenticada) {
     return this.service.resumo(req.usuario.sub);
+  }
+  @Patch(':id')
+  atualizar(
+    @Req() req: RequisicaoAutenticada,
+    @Param('id') id: string,
+    @Body() dados: UpdateObjetivoDto,
+  ) {
+    return this.service.atualizar(req.usuario.sub, id, dados);
   }
 }

@@ -1,6 +1,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { CreateObjetivoDto } from './dto/create-objetivo.dto.js';
+import { UpdateObjetivoDto } from './dto/update-objetivo.dto.js';
 
 @Injectable()
 export class ObjetivosService {
@@ -67,7 +68,7 @@ export class ObjetivosService {
         }
         return this.prisma.objetivo.update({ where: { id }, data: { concluidoEm: quando } });
     }
-    
+
     async resumo(usuarioId: string) {
         const objetivos = await this.listar(usuarioId);
         const ativos = objetivos.filter((o) => !o.concluidoEm);
@@ -84,5 +85,24 @@ export class ObjetivosService {
             totalAlvo,
             percentual: totalAlvo ? Math.round((guardadoComAlvo / totalAlvo) * 100) : null,
         };
+    }
+    
+    async atualizar(usuarioId: string, id: string, dados: UpdateObjetivoDto) {
+        const objetivo = await this.prisma.objetivo.findFirst({ where: { id, usuarioId } });
+        if (!objetivo) {
+            throw new NotFoundException('Objetivo não encontrado');
+        }
+
+        return this.prisma.objetivo.update({
+            where: { id },
+            data: {
+                titulo: dados.titulo,
+                descricao: dados.descricao,
+                categoria: dados.categoria,
+                contexto: dados.contexto,
+                dataLimite: dados.dataLimite ? new Date(dados.dataLimite) : undefined,
+                valorAlvo: dados.valorAlvo,
+            },
+        });
     }
 }
