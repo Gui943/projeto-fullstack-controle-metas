@@ -39,14 +39,15 @@ model Objetivo {
 }
 
 model Submeta {
-  id         String    @id @default(uuid())
-  objetivoId String
-  objetivo   Objetivo  @relation(fields: [objetivoId], references: [id])
-  titulo     String
-  descricao  String
-  dataLimite DateTime?
-  valorAlvo  Float?
-  aportes    Aporte[]
+  id          String    @id @default(uuid())
+  objetivoId  String
+  objetivo    Objetivo  @relation(fields: [objetivoId], references: [id])
+  titulo      String
+  descricao   String
+  dataLimite  DateTime?
+  valorAlvo   Float?
+  aportes     Aporte[]
+  concluidoEm DateTime?
 }
 
 model Aporte {

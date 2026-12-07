@@ -49,8 +49,9 @@ export class ObjetivosService {
 
             const valorAtual = soma(o.aportes) + submetas.reduce((total, s) => total + s.valorAtual, 0);
             const percentual = valorAlvo ? Math.round((valorAtual / valorAlvo) * 100) : null;
+            const submetasConcluidas = submetas.filter((s) => s.concluidoEm).length;
 
-            return { ...o, submetas, valorAlvo, valorAlvoCalculado, valorAtual, percentual };
+            return { ...o, submetas, submetasConcluidas, valorAlvo, valorAlvoCalculado, valorAtual, percentual };
         });
     }
 

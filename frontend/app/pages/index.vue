@@ -18,6 +18,7 @@ type Objetivo = {
   concluidoEm: string | null;
   submetas: Submeta[];
   valorAlvoCalculado: boolean;
+  submetasConcluidas: number;
 };
 type Resumo = {
   ativos: number;
@@ -35,6 +36,7 @@ type Submeta = {
   valorAtual: number;
   percentual: number | null;
   aportes: Aporte[];
+  concluidoEm: string | null;
 };
 
 const auth = useAuthStore();
@@ -265,6 +267,11 @@ function alternarTema() {
   document.documentElement.classList.toggle('app-dark', escuro.value);
   localStorage.setItem('tema', escuro.value ? 'escuro' : 'claro');
 }
+
+async function marcarSubmeta(s: Submeta, concluida: boolean) {
+  await api(`/submetas/${s.id}/conclusao`, { method: 'PATCH', body: { concluida } });
+  await carregar();
+}
 </script>
 
 <template>
@@ -325,9 +332,16 @@ function alternarTema() {
           </p>
           <small v-if="o.valorAlvoCalculado">Meta calculada pela soma das submetas</small>
             <div v-if="o.submetas.length" class="submetas">
+                <small>Submetas concluídas: {{ o.submetasConcluidas }} de {{ o.submetas.length }}</small>
+                <ProgressBar :value="Math.round((o.submetasConcluidas / o.submetas.length) * 100)">
+                    {{ o.submetasConcluidas }}/{{ o.submetas.length }}
+                </ProgressBar>
                 <div v-for="s in o.submetas" :key="s.id" class="submeta">
                     <div class="submeta-topo">
-                    <strong>{{ s.titulo }}</strong>
+                    <div class="submeta-titulo">
+                        <Checkbox :modelValue="!!s.concluidoEm" binary @update:modelValue="marcarSubmeta(s, $event)" />
+                        <strong :class="{ feita: s.concluidoEm }">{{ s.titulo }}</strong>
+                    </div>
                     <Button icon="pi pi-times" severity="danger" text size="small" @click="excluirSubmeta(s)" />
                     </div>
                     <ProgressBar v-if="s.valorAlvo" :value="Math.min(s.percentual ?? 0, 100)" />
@@ -413,4 +427,6 @@ function alternarTema() {
 .submetas { display: flex; flex-direction: column; gap: 0.75rem; margin-top: 1rem; }
 .submeta { border-top: 1px solid var(--p-content-border-color); padding-top: 0.5rem; }
 .submeta-topo { display: flex; justify-content: space-between; align-items: center; }
+.submeta-titulo { display: flex; align-items: center; gap: 0.5rem; }
+.feita { text-decoration: line-through; opacity: 0.6; }
 </style>
