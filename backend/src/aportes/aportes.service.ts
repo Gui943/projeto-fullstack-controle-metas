@@ -4,28 +4,43 @@ import { CreateAporteDto } from './dto/create-aporte.dto.js';
 
 @Injectable()
 export class AportesService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly prisma: PrismaService) { }
 
   async criar(usuarioId: string, dados: CreateAporteDto) {
-    if (typeof dados.valor !== 'number' || dados.valor <= 0) {
+    const { objetivoId, submetaId, valor } = dados;
+
+    if (typeof valor !== 'number' || valor <= 0) {
       throw new BadRequestException('Valor deve ser um número maior que zero');
+    }
+    if ((objetivoId && submetaId) || (!objetivoId && !submetaId)) {
+      throw new BadRequestException('Informe o objetivo OU a submeta, nunca os dois');
+    }
+
+    if (submetaId) {
+      const submeta = await this.prisma.submeta.findFirst({
+        where: { id: submetaId, objetivo: { usuarioId } },
+      });
+      if (!submeta) {
+        throw new NotFoundException('Submeta não encontrada');
+      }
+      return this.prisma.aporte.create({ data: { submetaId, valor } });
     }
 
     const objetivo = await this.prisma.objetivo.findFirst({
-      where: { id: dados.objetivoId, usuarioId },
+      where: { id: objetivoId as string, usuarioId },
     });
     if (!objetivo) {
       throw new NotFoundException('Objetivo não encontrado');
     }
-
-    return this.prisma.aporte.create({
-      data: { objetivoId: dados.objetivoId, valor: dados.valor },
-    });
+    return this.prisma.aporte.create({ data: { objetivoId, valor } });
   }
 
   async excluir(usuarioId: string, id: string) {
     const aporte = await this.prisma.aporte.findFirst({
-      where: { id, objetivo: { usuarioId } },
+      where: {
+        id,
+        OR: [{ objetivo: { usuarioId } }, { submeta: { objetivo: { usuarioId } } }],
+      },
     });
     if (!aporte) {
       throw new NotFoundException('Aporte não encontrado');

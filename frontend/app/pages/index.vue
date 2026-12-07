@@ -16,6 +16,8 @@ type Objetivo = {
   percentual: number | null;
   aportes: Aporte[];
   concluidoEm: string | null;
+  submetas: Submeta[];
+  valorAlvoCalculado: boolean;
 };
 type Resumo = {
   ativos: number;
@@ -23,6 +25,16 @@ type Resumo = {
   totalGuardado: number;
   totalAlvo: number;
   percentual: number | null;
+};
+type Submeta = {
+  id: string;
+  titulo: string;
+  descricao: string;
+  dataLimite: string | null;
+  valorAlvo: number | null;
+  valorAtual: number;
+  percentual: number | null;
+  aportes: Aporte[];
 };
 
 const auth = useAuthStore();
@@ -92,6 +104,55 @@ const editandoId = ref<string | null>(null);
 const iso = (d: Date) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
+  const dialogSubmeta = ref(false);
+const submetaObjetivoId = ref<string | null>(null);
+const erroSub = ref('');
+const formSub = reactive({
+  titulo: '',
+  descricao: '',
+  dataLimite: null as Date | null,
+  valorAlvo: null as number | null,
+});
+
+function abrirSubmeta(o: Objetivo) {
+  submetaObjetivoId.value = o.id;
+  formSub.titulo = '';
+  formSub.descricao = '';
+  formSub.dataLimite = null;
+  formSub.valorAlvo = null;
+  erroSub.value = '';
+  dialogSubmeta.value = true;
+}
+
+async function salvarSubmeta() {
+  if (!formSub.titulo || !formSub.descricao) {
+    erroSub.value = 'Preencha título e descrição';
+    return;
+  }
+  await api('/submetas', {
+    method: 'POST',
+    body: {
+      objetivoId: submetaObjetivoId.value,
+      titulo: formSub.titulo,
+      descricao: formSub.descricao,
+      dataLimite: formSub.dataLimite ? iso(formSub.dataLimite) : undefined,
+      valorAlvo: formSub.valorAlvo ?? undefined,
+    },
+  });
+  dialogSubmeta.value = false;
+  await carregar();
+}
+
+async function excluirSubmeta(s: Submeta) {
+  if (!confirm(`Excluir a submeta "${s.titulo}" e os aportes dela?`)) return;
+  await api(`/submetas/${s.id}`, { method: 'DELETE' });
+  await carregar();
+}
+
+const bloquearValor = computed(
+  () => !!editandoId.value && !!objetivos.value.find((o) => o.id === editandoId.value)?.valorAlvoCalculado,
+);
+
 function abrirNovo() {
   limparForm();
   editandoId.value = null;
@@ -116,22 +177,41 @@ const dialogAporte = ref(false);
 const objetivoAtualId = ref<string | null>(null);
 const valorAporte = ref<number | null>(null);
 const objetivoAtual = computed(() => objetivos.value.find((o) => o.id === objetivoAtualId.value));
+const destinoAporte = ref('geral');
 
 function abrirAporte(o: Objetivo) {
   objetivoAtualId.value = o.id;
   valorAporte.value = null;
   dialogAporte.value = true;
+  destinoAporte.value = 'geral';
 }
 
 async function salvarAporte() {
   if (!valorAporte.value || valorAporte.value <= 0 || !objetivoAtualId.value) return;
   await api('/aportes', {
     method: 'POST',
-    body: { objetivoId: objetivoAtualId.value, valor: valorAporte.value },
+    body:
+      destinoAporte.value === 'geral'
+        ? { objetivoId: objetivoAtualId.value, valor: valorAporte.value }
+        : { submetaId: destinoAporte.value, valor: valorAporte.value },
   });
   valorAporte.value = null;
   await carregar();
 }
+
+const destinos = computed(() => [
+  { nome: 'Objetivo (geral)', id: 'geral' },
+  ...(objetivoAtual.value?.submetas ?? []).map((s) => ({ nome: s.titulo, id: s.id })),
+]);
+
+const historico = computed(() => {
+  const o = objetivoAtual.value;
+  if (!o) return [];
+  return [
+    ...o.aportes.map((a) => ({ ...a, destino: 'Geral' })),
+    ...o.submetas.flatMap((s) => s.aportes.map((a) => ({ ...a, destino: s.titulo }))),
+  ].sort((a, b) => b.data.localeCompare(a.data));
+});
 
 async function excluirAporte(id: string) {
   await api(`/aportes/${id}`, { method: 'DELETE' });
@@ -243,6 +323,19 @@ function alternarTema() {
             {{ moeda(o.valorAtual) }}
             <span v-if="o.valorAlvo"> de {{ moeda(o.valorAlvo) }}</span>
           </p>
+          <small v-if="o.valorAlvoCalculado">Meta calculada pela soma das submetas</small>
+            <div v-if="o.submetas.length" class="submetas">
+                <div v-for="s in o.submetas" :key="s.id" class="submeta">
+                    <div class="submeta-topo">
+                    <strong>{{ s.titulo }}</strong>
+                    <Button icon="pi pi-times" severity="danger" text size="small" @click="excluirSubmeta(s)" />
+                    </div>
+                    <ProgressBar v-if="s.valorAlvo" :value="Math.min(s.percentual ?? 0, 100)" />
+                    <small>
+                    {{ moeda(s.valorAtual) }}<span v-if="s.valorAlvo"> de {{ moeda(s.valorAlvo) }}</span>
+                    </small>
+                </div>
+            </div>
           <p v-if="o.concluidoEm">Concluído em {{ new Date(o.concluidoEm).toLocaleDateString('pt-BR') }}</p>
         </template>
         <template #footer>
@@ -250,6 +343,7 @@ function alternarTema() {
                 <div class="acoes">
                 <Button v-if="!o.concluidoEm" label="Aportes" icon="pi pi-wallet" size="small" @click="abrirAporte(o)" />
                 <Button v-if="!o.concluidoEm" label="Concluir" icon="pi pi-check" severity="success" size="small" outlined @click="concluir(o)" />
+                <Button v-if="!o.concluidoEm" label="Submeta" icon="pi pi-plus" severity="secondary" size="small" outlined @click="abrirSubmeta(o)" />
                 <Button v-else label="Reabrir" icon="pi pi-replay" severity="secondary" size="small" outlined @click="reabrir(o)" />
                 <Button v-if="!o.concluidoEm" icon="pi pi-pencil" severity="secondary" text size="small" @click="abrirEdicao(o)" />
                 </div>
@@ -272,23 +366,36 @@ function alternarTema() {
           currency="BRL"
           locale="pt-BR"
           placeholder="Valor alvo (opcional)"
+          :disabled="bloquearValor"
         />
+        <small v-if="bloquearValor">Calculado pela soma das submetas</small>
         <Message v-if="erro" severity="error" size="small">{{ erro }}</Message>
         <Button label="Salvar" @click="salvarObjetivo" />
       </div>
     </Dialog>
 
     <Dialog v-model:visible="dialogAporte" modal header="Aportes" :style="{ width: '28rem' }">
-      <div class="campos" v-if="objetivoAtual">
-        <strong>{{ objetivoAtual.titulo }}</strong>
-        <InputNumber v-model="valorAporte" mode="currency" currency="BRL" locale="pt-BR" placeholder="Valor do aporte" />
-        <Button label="Registrar aporte" icon="pi pi-plus" @click="salvarAporte" />
-        <p v-if="!objetivoAtual.aportes.length">Nenhum aporte ainda.</p>
-        <div v-for="a in objetivoAtual.aportes" :key="a.id" class="linha-aporte">
-          <span>{{ moeda(a.valor) }} · {{ new Date(a.data).toLocaleDateString('pt-BR') }}</span>
-          <Button icon="pi pi-trash" severity="danger" text size="small" @click="excluirAporte(a.id)" />
+        <div class="campos" v-if="objetivoAtual">
+            <strong>{{ objetivoAtual.titulo }}</strong>
+            <Select v-model="destinoAporte" :options="destinos" optionLabel="nome" optionValue="id" />
+            <InputNumber v-model="valorAporte" mode="currency" currency="BRL" locale="pt-BR" placeholder="Valor do aporte" />
+            <Button label="Registrar aporte" icon="pi pi-plus" @click="salvarAporte" />
+            <p v-if="!historico.length">Nenhum aporte ainda.</p>
+            <div v-for="a in historico" :key="a.id" class="linha-aporte">
+            <span>{{ moeda(a.valor) }} · {{ a.destino }} · {{ new Date(a.data).toLocaleDateString('pt-BR') }}</span>
+            <Button icon="pi pi-trash" severity="danger" text size="small" @click="excluirAporte(a.id)" />
+            </div>
         </div>
-      </div>
+    </Dialog>
+    <Dialog v-model:visible="dialogSubmeta" modal header="Nova submeta" :style="{ width: '28rem' }">
+        <div class="campos">
+            <InputText v-model="formSub.titulo" placeholder="Título" />
+            <Textarea v-model="formSub.descricao" placeholder="Descrição" rows="3" />
+            <DatePicker v-model="formSub.dataLimite" placeholder="Data limite (opcional)" dateFormat="dd/mm/yy" />
+            <InputNumber v-model="formSub.valorAlvo" mode="currency" currency="BRL" locale="pt-BR" placeholder="Valor alvo (opcional)" />
+            <Message v-if="erroSub" severity="error" size="small">{{ erroSub }}</Message>
+            <Button label="Salvar submeta" @click="salvarSubmeta" />
+        </div>
     </Dialog>
   </div>
 </template>
@@ -296,11 +403,14 @@ function alternarTema() {
 <style scoped>
 .pagina { max-width: 64rem; margin: 0 auto; padding: 2rem; }
 .topo { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem; }
-.acoes { display: flex; gap: 0.5rem; }
-.grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr)); gap: 1rem; }
+.grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr)); gap: 1rem; align-items: start; }
 .campos { display: flex; flex-direction: column; gap: 1rem; }
 .linha-aporte { display: flex; justify-content: space-between; align-items: center; }
 .rodape { display: flex; justify-content: space-between; align-items: center; }
 .filtros { display: flex; gap: 0.75rem; flex-wrap: wrap; align-items: center; margin-bottom: 1rem; }
 .resumo { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 1rem; margin-bottom: 1.5rem; }
+.acoes { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+.submetas { display: flex; flex-direction: column; gap: 0.75rem; margin-top: 1rem; }
+.submeta { border-top: 1px solid var(--p-content-border-color); padding-top: 0.5rem; }
+.submeta-topo { display: flex; justify-content: space-between; align-items: center; }
 </style>

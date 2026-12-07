@@ -1,4 +1,5 @@
 export class CreateAporteDto {
-  objetivoId!: string;
+  objetivoId?: string;
+  submetaId?: string;
   valor!: number;
 }

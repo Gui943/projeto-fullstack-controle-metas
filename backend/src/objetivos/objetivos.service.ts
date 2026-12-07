@@ -25,15 +25,32 @@ export class ObjetivosService {
         const objetivos = await this.prisma.objetivo.findMany({
             where: { usuarioId },
             orderBy: { dataLimite: 'asc' },
-            include: { aportes: { orderBy: { data: 'desc' } } },
+            include: {
+                aportes: { orderBy: { data: 'desc' } },
+                submetas: {
+                    orderBy: { titulo: 'asc' },
+                    include: { aportes: { orderBy: { data: 'desc' } } },
+                },
+            },
         });
 
+        const soma = (lista: { valor: number }[]) => lista.reduce((total, a) => total + a.valor, 0);
+
         return objetivos.map((o) => {
-            const valorAtual = o.aportes.reduce((soma, a) => soma + a.valor, 0);
-            const percentual = o.valorAlvo
-                ? Math.round((valorAtual / o.valorAlvo) * 100)
-                : null;
-            return { ...o, valorAtual, percentual };
+            const submetas = o.submetas.map((s) => {
+                const valorAtual = soma(s.aportes);
+                const percentual = s.valorAlvo ? Math.round((valorAtual / s.valorAlvo) * 100) : null;
+                return { ...s, valorAtual, percentual };
+            });
+
+            const alvoDasSubmetas = submetas.reduce((total, s) => total + (s.valorAlvo ?? 0), 0);
+            const valorAlvoCalculado = alvoDasSubmetas > 0;
+            const valorAlvo = valorAlvoCalculado ? alvoDasSubmetas : o.valorAlvo;
+
+            const valorAtual = soma(o.aportes) + submetas.reduce((total, s) => total + s.valorAtual, 0);
+            const percentual = valorAlvo ? Math.round((valorAtual / valorAlvo) * 100) : null;
+
+            return { ...o, submetas, valorAlvo, valorAlvoCalculado, valorAtual, percentual };
         });
     }
 
@@ -86,12 +103,15 @@ export class ObjetivosService {
             percentual: totalAlvo ? Math.round((guardadoComAlvo / totalAlvo) * 100) : null,
         };
     }
-    
+
     async atualizar(usuarioId: string, id: string, dados: UpdateObjetivoDto) {
         const objetivo = await this.prisma.objetivo.findFirst({ where: { id, usuarioId } });
         if (!objetivo) {
             throw new NotFoundException('Objetivo não encontrado');
         }
+
+        const temSubmetasComValor =
+            (await this.prisma.submeta.count({ where: { objetivoId: id, valorAlvo: { not: null } } })) > 0;
 
         return this.prisma.objetivo.update({
             where: { id },
@@ -101,7 +121,7 @@ export class ObjetivosService {
                 categoria: dados.categoria,
                 contexto: dados.contexto,
                 dataLimite: dados.dataLimite ? new Date(dados.dataLimite) : undefined,
-                valorAlvo: dados.valorAlvo,
+                valorAlvo: temSubmetasComValor ? undefined : dados.valorAlvo,
             },
         });
     }
