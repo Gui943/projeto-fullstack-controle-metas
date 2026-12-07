@@ -14,7 +14,7 @@ spec:
     spec:
       containers:
         - name: frontend
-          image: objetivos-frontend:1.0
+          image: objetivos-frontend:1.1
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 3000
